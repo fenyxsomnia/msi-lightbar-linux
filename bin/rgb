@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# rgb — friendly launcher for msi-lightbar-linux.
+#
+# Profiles (a whole look at once):
+#   rgb                  list everything (no sudo)
+#   rgb night|glow|xmas|synthwave|...   apply a profile
+#   rgb auto             pick a profile by the time of day
+#   rgb default <name>   apply now AND make it the boot/resume default
+#
+# Zones (set one area to any colour; name or RRGGBB; the other stays put):
+#   rgb keyboard blue    all keys blue
+#   rgb bar amber        front bar + rear logo amber
+#   rgb all 00ff88       keyboard + bar the same colour
+#   rgb bar off          bar + logo off
+#   rgb show             show current zone colours (no sudo)
+#
+# Add --dry-run to any command to print packets and touch no hardware.
+set -euo pipefail
+
+# Resolve this script through any symlink (it's symlinked into ~/.local/bin),
+# so we find the repo no matter where it was installed. No hardcoded paths.
+SELF="$(readlink -f "${BASH_SOURCE[0]}")"
+REPO="$(cd "$(dirname "$SELF")/.." && pwd)"
+PY="${PYTHON:-/usr/bin/python3}"
+
+# A dry run touches no hardware, so it must never escalate — sudo would both be
+# pointless and strip the environment. Detect it and downgrade run_root -> run.
+DRY=0
+for a in "$@"; do case "$a" in --dry-run|-n) DRY=1 ;; esac; done
+
+run()      { PYTHONPATH="$REPO${PYTHONPATH:+:$PYTHONPATH}" "$PY" -m msi_lightbar.cli "$@"; }
+run_root() {
+  if [ "$DRY" = 1 ]; then run "$@"
+  else sudo PYTHONPATH="$REPO${PYTHONPATH:+:$PYTHONPATH}" "$PY" -m msi_lightbar.cli "$@"; fi
+}
+
+# Standard install locations for the boot/resume hooks (set by install.sh).
+SERVICE=/etc/systemd/system/msi-lightbar.service
+HOOK=/usr/lib/systemd/system-sleep/msi-lightbar
+
+cmd="${1:-list}"
+case "$cmd" in
+  list|help|-h|--help|show|zones)
+    run "$@" ;;                                   # read-only: no root needed
+  keyboard|keys|bar|all)
+    z="$1"; [ "$z" = "keys" ] && z=keyboard
+    shift
+    [ $# -ge 1 ] || { echo "usage: rgb $z <color> [--dry-run]"; exit 1; }
+    run_root zone "$z" "$@" ;;
+  default)
+    p="${2:-}"
+    [ -n "$p" ] || { echo "usage: rgb default <profile>"; exit 1; }
+    run_root "$p"
+    if [ -e "$SERVICE" ] || [ -e "$HOOK" ]; then
+      # repoint the boot service + resume hook at the chosen profile
+      sudo sed -i -E "s#(cli[[:space:]]+)[a-z]+#\1$p#" "$SERVICE" "$HOOK" 2>/dev/null || true
+      sudo systemctl daemon-reload 2>/dev/null || true
+      echo "default profile set to '$p' — loads on boot & resume"
+    else
+      echo "applied '$p'. (boot/resume hooks not installed; run install.sh --systemd to enable)"
+    fi ;;
+  *)
+    run_root "$@" ;;                              # a profile name, or `auto`
+esac

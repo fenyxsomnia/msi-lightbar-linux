@@ -1,0 +1,13 @@
+[Unit]
+Description=msi-lightbar-linux RGB layout (auto day/night; bar+logo + lock-LEDs handled)
+After=multi-user.target systemd-user-sessions.service
+Wants=multi-user.target
+
+[Service]
+Type=oneshot
+Environment=PYTHONPATH=@REPO@
+ExecStart=@PYTHON@ -m msi_lightbar.cli auto
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

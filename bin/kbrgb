@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# kbrgb — quick whole-keyboard steady colour, straight through upstream
+# msi-perkeyrgb. This is the simplest possible path and the recovery command if
+# anything ever looks wrong.
+#
+# Usage:
+#   kbrgb ff0000            # whole keyboard solid red
+#   kbrgb off               # keyboard lighting off
+#   kbrgb -- <raw args>     # pass raw options to msi-perkeyrgb (e.g. --list-models)
+#
+# ID / MODEL mirror msi_lightbar/device.py — override via env for other machines:
+#   MSI_ID=1038:1167 MSI_MODEL=GE75 kbrgb 00ff00
+set -euo pipefail
+
+ID="${MSI_ID:-1038:1167}"
+MODEL="${MSI_MODEL:-GE75}"
+
+# Make msi_perkeyrgb importable whether it's pip-installed or a plain checkout.
+for p in "${MSI_PERKEYRGB_PATH:-}" "$HOME/msi-perkeyrgb" /opt/msi-perkeyrgb; do
+  [ -n "$p" ] && [ -d "$p" ] && PYTHONPATH="$p${PYTHONPATH:+:$PYTHONPATH}"
+done
+export PYTHONPATH
+PY="${PYTHON:-python3}"
+
+case "${1:-}" in
+  off|OFF)         exec "$PY" -m msi_perkeyrgb --id "$ID" -m "$MODEL" -s 000000 ;;
+  "" )             echo "usage: kbrgb <rrggbb> | off | -- <raw msi-perkeyrgb args>"; exit 1 ;;
+  -- )             shift; exec "$PY" -m msi_perkeyrgb --id "$ID" -m "$MODEL" "$@" ;;
+  *[!0-9a-fA-F]* ) exec "$PY" -m msi_perkeyrgb --id "$ID" -m "$MODEL" "$@" ;;   # not plain hex -> passthrough
+  * )              exec "$PY" -m msi_perkeyrgb --id "$ID" -m "$MODEL" -s "$1" ;;
+esac

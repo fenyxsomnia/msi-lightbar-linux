@@ -1,0 +1,12 @@
+[Unit]
+Description=msi-lightbar-linux day/night switch (glow at 07:00, amber at 19:00)
+
+[Timer]
+# Fire at the two transition times; the service runs `cli auto`, which resolves
+# to the day profile or the night profile from the clock.
+OnCalendar=*-*-* 07:00:00
+OnCalendar=*-*-* 19:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

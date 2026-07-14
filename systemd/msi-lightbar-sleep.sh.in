@@ -1,0 +1,9 @@
+#!/bin/sh
+# systemd-sleep hook: re-apply the RGB layout after resume from suspend/hibernate.
+# Installed as /usr/lib/systemd/system-sleep/msi-lightbar  (must be executable).
+# The bar's firmware pulse returns on cold power, so we re-apply on wake.
+# $1 = pre|post, $2 = suspend|hibernate|...
+case "$1" in
+  post) PYTHONPATH=@REPO@ @PYTHON@ -m msi_lightbar.cli auto ;;
+esac
+exit 0
