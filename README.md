@@ -81,9 +81,13 @@ rgb glow                  # apply for real (asks for your sudo password)
 ```
 
 > **Why sudo?** Changing the lighting means writing to a raw USB HID device,
-> which needs root. The installer also adds a udev rule (from the upstream
-> project) that grants access to the keyboard device — after a reboot, the
-> simple `kbrgb` command works without sudo.
+> which needs root by default. The installer adds a udev rule
+> (`udev/99-msi-lightbar.rules`) that grants access to members of the
+> `plugdev` group (it offers to add you) plus the active seat user, and
+> applies it immediately — no reboot needed, `kbrgb` works without sudo.
+> The rule deliberately doesn't rely on seat ACLs (`uaccess`) alone: some
+> display managers can strand that ACL on a vanished greeter uid, which
+> shows up as `EACCES` on every open even though `ls -l` looks right.
 
 ---
 

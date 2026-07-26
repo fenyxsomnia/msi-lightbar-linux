@@ -1,0 +1,14 @@
+# msi-lightbar-linux: non-root access to the SteelSeries KLC keyboard
+# controller found in MSI laptops (1038:1122 = the ids upstream msi-perkeyrgb
+# targets, 1038:1167 = Raider 16 Max and friends — the hardware this project
+# was built on).
+#
+# GROUP=plugdev + MODE 0660 is the primary grant — make sure your user is in
+# the plugdev group (install.sh offers to add you). TAG+=uaccess additionally
+# asks systemd-logind to ACL the device to the active seat user, but don't
+# rely on uaccess alone: some display-manager setups (e.g. GDM's transient
+# greeter user, observed 2026-07) can leave the seat ACL pointing at a
+# vanished uid, and every open then fails with EACCES. On distros without a
+# plugdev group, udev logs a warning and the group stays root — create the
+# group (or edit GROUP= to taste) and uaccess still applies where it works.
+KERNEL=="hidraw*", ATTRS{idVendor}=="1038", ATTRS{idProduct}=="1122|1167", MODE="0660", GROUP="plugdev", TAG+="uaccess"

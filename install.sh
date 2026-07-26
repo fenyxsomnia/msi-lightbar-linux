@@ -57,11 +57,20 @@ else
 fi
 
 # --- 3. udev rule (lets you run without sudo) -----------------------------
-if [ -f "$MSI_DIR/99-msi-rgb.rules" ]; then
-  say "installing upstream udev rule (rw access to the keyboard HID)"
-  sudo cp "$MSI_DIR/99-msi-rgb.rules" /etc/udev/rules.d/ || warn "could not install udev rule"
-  sudo udevadm control --reload-rules 2>/dev/null || true
-  warn "reboot (or replug) for the udev rule to take effect"
+# Ships this repo's own rule: upstream's 99-msi-rgb.rules only matches
+# 1038:1122, so it never granted anything on 1038:1167 hardware. Ours covers
+# both ids and grants via GROUP=plugdev as well as the uaccess seat ACL —
+# seat ACLs alone can be stranded on a dead uid by some display managers.
+say "installing udev rule (keyboard HID access for plugdev + seat user)"
+sudo cp "$REPO/udev/99-msi-lightbar.rules" /etc/udev/rules.d/ || warn "could not install udev rule"
+sudo udevadm control --reload-rules 2>/dev/null || true
+sudo udevadm trigger --subsystem-match=hidraw 2>/dev/null || warn "replug or reboot for the rule to take effect"
+if getent group plugdev >/dev/null 2>&1 && ! id -nG "$USER" | grep -qw plugdev; then
+  if sudo usermod -aG plugdev "$USER"; then
+    warn "added $USER to the plugdev group — log out and back in once for it to apply"
+  else
+    warn "could not add $USER to plugdev; do it manually for sudo-free access"
+  fi
 fi
 
 # --- 4. launchers ---------------------------------------------------------
